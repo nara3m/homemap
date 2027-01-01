@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign a Home Map release</title>
+<style>body{font:16px system-ui;max-width:40rem;margin:2rem auto;padding:0 1rem;background:#141917;color:#e6ede9}textarea,input,button{font:inherit;width:100%;box-sizing:border-box;margin:.3rem 0}textarea{height:5rem}</style>
+<!-- Keep your own copy of this file and open it from your computer. It sends nothing anywhere. -->
+<h2>1. Once: make a key</h2>
+<button id="make">Make a new key</button>
+<label>Public key, for release_public_key in config.php<textarea id="pub" readonly></textarea></label>
+<label>Private key, for your password manager only<textarea id="made" readonly></textarea></label>
+<h2>2. For each release: sign</h2>
+<label>Private key<textarea id="key"></textarea></label>
+<label>homemap.tar.gz from the release<input id="file" type="file"></label>
+<button id="sign">Sign and download homemap.tar.gz.sig</button>
+<p id="msg" role="status"></p>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const bytes = s => Uint8Array.from(atob(s.trim()), c => c.charCodeAt(0));
+const say = text => $('msg').textContent = text;
+$('make').onclick = async () => {
+  try {
+    const pair = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+    $('pub').value = b64(await crypto.subtle.exportKey('raw', pair.publicKey));
+    $('made').value = b64(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+    say('Key made. Save both now; they are gone when you close this page.');
+  } catch (e) { say('This browser cannot make Ed25519 keys. Use a current browser.'); }
+};
+$('sign').onclick = async () => {
+  try {
+    const key = await crypto.subtle.importKey('pkcs8', bytes($('key').value), { name: 'Ed25519' }, false, ['sign']);
+    const file = $('file').files[0];
+    if (!file) return say('Choose the file first.');
+    const sig = await crypto.subtle.sign({ name: 'Ed25519' }, key, await file.arrayBuffer());
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([b64(sig)]));
+    a.download = 'homemap.tar.gz.sig';
+    a.click();
+    say('Signed. Attach the .sig file to the same release on GitHub.');
+  } catch (e) { say('Could not sign. Check the private key.'); }
+};
+</script>
+</html>

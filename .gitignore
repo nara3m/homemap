@@ -1,0 +1,7 @@
+dist/
+__pycache__/
+*.log
+config.php
+users.json
+homemap-backup-*.json
+apartment.json
